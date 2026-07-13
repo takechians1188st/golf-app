@@ -1,0 +1,1075 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <!-- スマホアプリ化のための設定（PWA） -->
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="default">
+    <meta name="apple-mobile-web-app-title" content="ゴルフ精算">
+    <meta name="mobile-web-app-capable" content="yes">
+    <meta name="theme-color" content="#125B39">
+    <!-- スマホのホーム画面に並ぶアイコン（フリー素材のゴルフ絵文字） -->
+    <link rel="apple-touch-icon" href="https://upload.wikimedia.org/wikipedia/commons/thumb/1/10/Emoji_u26f3.svg/192px-Emoji_u26f3.svg.png">
+    <!-- アプリとしての定義ファイル -->
+    <link rel="manifest" href='data:application/manifest+json,{"name":"ゴルフ総合精算","short_name":"ゴルフ精算","display":"standalone","background_color":"#f4f7f6","theme_color":"#125B39","icons":[{"src":"https://upload.wikimedia.org/wikipedia/commons/thumb/1/10/Emoji_u26f3.svg/192px-Emoji_u26f3.svg.png","sizes":"192x192","type":"image/png"}]}'>
+
+    <title>ゴルフ総合精算・握り計算ツール</title>
+    
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@400;700;900&display=swap');
+        
+        body { font-family: 'Noto Sans JP', sans-serif; background: #f4f7f6; color: #333; margin: 0; padding: 10px; font-size: 14px; -webkit-tap-highlight-color: transparent; }
+        button { touch-action: manipulation; }
+        
+        .container { max-width: 600px; margin: 0 auto; background: #fff; padding: 15px; border-radius: 12px; box-shadow: 0 4px 10px rgba(0,0,0,0.05); }
+        h1 { font-size: 1.3rem; text-align: center; color: #125B39; margin: 5px 0 15px 0; font-weight: 900; }
+        
+        /* タブデザイン */
+        .tabs { display: flex; background: #e9ecef; border-radius: 8px; overflow: hidden; margin-bottom: 15px; }
+        .tab { flex: 1; text-align: center; padding: 12px 5px; cursor: pointer; font-weight: bold; border: none; font-size: 0.85rem; background: transparent; color: #666; transition: 0.2s; }
+        .tab.active { background: #125B39; color: #fff; box-shadow: 0 2px 4px rgba(0,0,0,0.2); }
+        .tab-content { display: none; animation: fadeIn 0.3s ease; }
+        .tab-content.active { display: block; }
+        @keyframes fadeIn { from { opacity: 0; transform: translateY(5px); } to { opacity: 1; transform: translateY(0); } }
+
+        /* セグメントコントロール */
+        .segment-group { display: flex; background: #e0e6e3; border-radius: 8px; padding: 3px; margin-bottom: 15px; }
+        .segment-group label { flex: 1; text-align: center; padding: 8px 5px; cursor: pointer; border-radius: 6px; font-size: 0.85rem; font-weight: bold; color: #555; transition: 0.2s; }
+        .segment-group input { display: none; }
+        .segment-group input:checked + label { background: #fff; color: #125B39; box-shadow: 0 2px 5px rgba(0,0,0,0.1); }
+
+        /* 設定・共通ボックス */
+        .config-box { display: flex; justify-content: space-between; align-items: center; background: #f8fdfa; border: 1px solid #d1e3d9; padding: 10px 15px; border-radius: 8px; font-weight: bold; margin-bottom: 15px; }
+        .config-box input[type="number"] { width: 70px; text-align: right; padding: 6px; font-size: 1rem; border: 1px solid #ccc; border-radius: 6px; font-family: inherit; font-weight: bold; }
+
+        /* プレイヤー行 */
+        .player-row { border: 1px solid #e0e0e0; padding: 12px; margin-bottom: 12px; border-radius: 10px; background: #fff; box-shadow: 0 2px 5px rgba(0,0,0,0.02); }
+        .player-name-input { font-weight: bold; font-size: 1rem; width: 100%; border: none; border-bottom: 2px solid #ccc; background: transparent; padding: 4px 0; font-family: inherit; transition: 0.2s; color: #222; }
+        .player-name-input:focus { outline: none; border-bottom-color: #125B39; }
+        
+        /* グリッドとボタン */
+        .grid-5 { display: grid; grid-template-columns: repeat(5, 1fr); gap: 6px; margin-top: 10px; }
+        .grid-4 { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; margin-top: 6px; }
+        .grid-3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; margin-top: 6px; }
+        .btn { border: none; padding: 10px 2px; border-radius: 6px; font-size: 0.8rem; font-weight: bold; cursor: pointer; text-align: center; transition: 0.1s; display: flex; flex-direction: column; align-items: center; justify-content: center; line-height: 1.3; }
+        .btn:active { transform: scale(0.95); }
+        
+        .b-dia { background: #b2ebf2; color: #006064; } .b-gold { background: #fff9c4; color: #f57f17; } .b-sil { background: #e0e0e0; color: #424242; } .b-bro { background: #ffe0b2; color: #e65100; } .b-iro { background: #cfd8dc; color: #37474f; }
+        .b-spec { background: #d1c4e9; color: #311b92; } .b-saox { background: #ffcdd2; color: #b71c1c; } .b-clear { background: #ffebee; color: #c62828; width: 100%; padding: 12px; margin-top: 15px; font-size: 0.9rem; }
+        .b-action { background: #125B39; color: #fff; }
+        
+        /* オリンピック・トグルボタン */
+        .btn-oly { opacity: 0.4; filter: grayscale(50%); border: 2px solid transparent; }
+        .btn-oly.active { opacity: 1; filter: grayscale(0%); border: 2px solid #333; box-shadow: 0 4px 6px rgba(0,0,0,0.15); transform: scale(1.02); }
+
+        /* ホールナビゲーション */
+        .hole-nav { display: flex; justify-content: space-between; align-items: center; margin-bottom: 15px; background: #e8f5e9; padding: 8px 12px; border-radius: 8px; border: 1px solid #c8e6c9; }
+        .hole-nav select { font-size: 1.1rem; padding: 6px 10px; font-weight: 900; border-radius: 6px; border: 1px solid #125B39; color: #125B39; background: #fff; appearance: none; text-align: center; }
+        .b-nav { padding: 8px 15px; font-size: 0.9rem; border-radius: 6px; }
+
+        /* 個別画面のステッパー */
+        .stepper { display: flex; align-items: center; border: 1px solid #ccc; border-radius: 6px; overflow: hidden; background: #fff; width: 100%; justify-content: space-between; }
+        .stepper button { background: #f0f0f0; border: none; padding: 8px; flex: 1; font-size: 1.2rem; font-weight: bold; color: #333; cursor: pointer; transition: background 0.1s; }
+        .stepper button:active { background: #ddd; }
+        .hdcp-stepper { border-color: #c8e6c9; }
+        .hdcp-stepper button { background: #e8f5e9; color: #125B39; }
+        .hdcp-stepper button:active { background: #c8e6c9; }
+        .hdcp-stepper span { color: #125B39; }
+
+        /* 一括画面のステッパー (縦型) */
+        .tbl-stepper { display: flex; flex-direction: column; align-items: center; justify-content: space-between; height: 95px; width: 44px; margin: 0 auto; }
+        .tbl-stepper button { width: 100%; height: 26px; background: #e0e0e0; border: none; border-radius: 4px; font-size: 0.8rem; color: #444; padding: 0; cursor: pointer; display: flex; align-items: center; justify-content: center; box-shadow: 0 1px 2px rgba(0,0,0,0.1); }
+        .tbl-stepper button:active { background: #ccc; box-shadow: inset 0 1px 2px rgba(0,0,0,0.1); }
+        
+        .score-info-box { display: flex; flex-direction: column; align-items: center; justify-content: center; line-height: 1.2; width: 100%; }
+        .score-info-box span { font-weight: bold; }
+
+        .tbl-stepper.hdcp-stepper { height: 74px; }
+        .tbl-stepper.hdcp-stepper button { background: #c8e6c9; color: #125B39; }
+        .tbl-stepper.hdcp-stepper button:active { background: #a5d6a7; }
+        .tbl-stepper.hdcp-stepper span { color: #125B39; font-size: 1.1rem; line-height: 22px; }
+
+        /* 削除ボタン */
+        .hdcp-del-btn { background: #ffebee; color: #c62828; border: 1px solid #ffcdd2; border-radius: 4px; font-size: 0.75rem; cursor: pointer; display: inline-flex; align-items: center; justify-content: center; transition: 0.1s; font-weight: bold; }
+        .hdcp-del-btn:active { background: #ffcdd2; transform: scale(0.95); }
+
+        /* スコア一括テーブル */
+        .score-table-wrapper { overflow-x: auto; -webkit-overflow-scrolling: touch; margin-bottom: 15px; }
+        .score-table { width: max-content; border-collapse: collapse; font-size: 0.85rem; background: #fff; }
+        .score-table th, .score-table td { border: 1px solid #ddd; text-align: center; padding: 4px 2px; min-width: 48px; vertical-align: middle; }
+        .score-table th { background: #f4f7f6; color: #555; }
+
+        /* 精算結果 */
+        .summary-box { background: #f8fdfa; border: 1px solid #c8e6c9; padding: 15px; border-radius: 10px; margin-top: 15px; }
+        .summary-title { font-weight: 900; color: #125B39; margin-bottom: 10px; border-bottom: 2px solid #125B39; padding-bottom: 5px; font-size: 1rem; }
+        .match-card { border-bottom: 1px dashed #ccc; padding: 10px 0; display: flex; justify-content: space-between; align-items: center; font-size: 0.95rem; }
+        .match-card:last-child { border-bottom: none; padding-bottom: 0; }
+        .money-plus { color: #d32f2f; font-weight: 900; }
+        .money-minus { color: #1976d2; font-weight: bold; }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <h1>⛳ ゴルフ精算・握りツール</h1>
+    
+    <div class="config-box">
+        <div class="segment-group" style="margin: 0;">
+            <input type="radio" id="p3" name="player-count" value="3" onchange="setPlayerCount(3)">
+            <label for="p3">3名</label>
+            <input type="radio" id="p4" name="player-count" value="4" checked onchange="setPlayerCount(4)">
+            <label for="p4">4名</label>
+        </div>
+        <div>
+            <span style="font-size: 0.85rem; color:#555;">1点: </span>
+            <input type="number" id="rate-input" value="100" onchange="calcAll(); saveData();">
+            <span style="font-size: 0.85rem; color:#555;">円</span>
+        </div>
+    </div>
+
+    <div class="tabs">
+        <button class="tab active" id="btn-tab-olympic" onclick="switchTab('olympic')">🏆 オリンピック</button>
+        <button class="tab" id="btn-tab-score" onclick="switchTab('score')">🏌️ スコア・HDCP</button>
+        <button class="tab" id="btn-tab-result" onclick="switchTab('result')">💰 精算結果</button>
+    </div>
+
+    <!-- 🏆 オリンピック・役タブ -->
+    <div id="tab-olympic" class="tab-content active">
+
+        <div class="player-row" style="background:#e3f2fd; border-color:#90caf9; padding:8px; margin-bottom:8px;">
+            <p style="font-size:0.75rem; margin:0; color:#1565c0;">
+                💡 <b>スコア役自動加算:</b> スコアを入力すると <b>バーディ(+3)・イーグル(+15)・H.I.O(+30)</b> が自動加算されます。<br>
+                💡 <b>🃏フォーカード:</b> 同役を4回獲得でボーナス点（ダイヤ+20, 金+16, 銀+12, 銅+8, 鉄+4）。
+            </p>
+        </div>
+        
+        <div class="player-row" style="background:#fff8e1; border-color:#ffe082; margin-bottom:8px;">
+            <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px;">
+                <strong style="color:#f57f17;">🚩 ニアピン管理</strong>
+                <span style="font-size:0.9rem; font-weight:bold; background:#fff; padding:3px 8px; border-radius:12px; border:1px solid #ccc;">プール: <span id="nearpin-pool" style="color:#d32f2f; font-size:1.1rem;">3</span> 点</span>
+            </div>
+            <p style="font-size:0.75rem; margin:0 0 10px 0; color:#666;">該当者なしの場合は「繰越」を。誰かが獲得した際は、下のプレイヤー欄の「ニアピン」を押すと点数が加算されます。</p>
+            <div style="display:flex; gap:10px;">
+                <button class="btn b-action" style="flex:2; font-size:0.9rem;" onclick="carryOverNearpin()">➕ 該当なし (次回へ繰越)</button>
+                <button class="btn" style="flex:1; background:#e0e0e0; color:#333;" onclick="resetNearpinPool()">リセット</button>
+            </div>
+        </div>
+        
+        <div class="player-row" style="background:#ffebee; border-color:#ffcdd2; padding:8px; margin-bottom:15px;">
+            <p style="font-size:0.75rem; margin:0; color:#b71c1c;">
+                💡 <b>竿ペナルティ:</b> 竿宣言をして3パットした場合は「竿×」を選択してください(-3点)。4回やると🃏4カードペナルティとしてさらに-12点になります。
+            </p>
+        </div>
+
+        <div class="segment-group">
+            <input type="radio" id="oly-mode-single" name="oly-view-mode" value="single" checked onchange="setOlyMode('single')">
+            <label for="oly-mode-single">⛳ ホール毎 (個別)</label>
+            <input type="radio" id="oly-mode-all" name="oly-view-mode" value="all" onchange="setOlyMode('all')">
+            <label for="oly-mode-all">📋 18H累計 (一括)</label>
+        </div>
+
+        <div id="oly-single-view">
+            <div class="hole-nav">
+                <button class="btn b-action b-nav" onclick="changeHole(-1)">◀ 前</button>
+                <select class="hole-select" onchange="jumpHole(this.value)"></select>
+                <button class="btn b-action b-nav" onclick="changeHole(1)">次 ▶</button>
+            </div>
+            <div id="oly-single-inputs"></div>
+        </div>
+
+        <div id="oly-all-view" style="display:none;">
+            <div class="segment-group">
+                <input type="radio" id="input-mode-add" name="input-mode" value="add" checked onchange="setMode('add')">
+                <label for="input-mode-add">➕ 回数を増やす</label>
+                <input type="radio" id="input-mode-sub" name="input-mode" value="sub" onchange="setMode('sub')">
+                <label for="input-mode-sub">➖ 回数を減らす</label>
+            </div>
+            <div id="oly-all-inputs"></div>
+        </div>
+    </div>
+
+    <!-- ⛳ 18Hスコア・HDCPタブ -->
+    <div id="tab-score" class="tab-content">
+        <div class="segment-group">
+            <input type="radio" id="score-mode-single" name="score-mode" value="single" checked onchange="setScoreMode('single')">
+            <label for="score-mode-single">⛳ ホール毎 (個別)</label>
+            <input type="radio" id="score-mode-all" name="score-mode" value="all" onchange="setScoreMode('all')">
+            <label for="score-mode-all">📋 18H一覧 (一括)</label>
+        </div>
+
+        <!-- ⛳ 個別スコア入力画面 -->
+        <div id="score-single-view">
+            <div class="hole-nav" style="padding: 10px 12px;">
+                <button class="btn b-action b-nav" onclick="changeHole(-1)">◀ 前</button>
+                <div style="display:flex; flex-direction:column; align-items:center;">
+                    <select class="hole-select" onchange="jumpHole(this.value)" style="margin-bottom:5px; padding: 4px 8px;"></select>
+                    <!-- PAR設定 (個別) -->
+                    <div style="font-size:0.8rem; font-weight:bold; color:#125B39;">PAR: 
+                        <select id="par-select-single" onchange="changeParSingle(this.value)" style="padding:2px; font-weight:bold; border-radius:4px; border:1px solid #125B39; color:#125B39; background:#fff;">
+                            <option value="3">3</option>
+                            <option value="4">4</option>
+                            <option value="5">5</option>
+                            <option value="6">6</option>
+                        </select>
+                    </div>
+                </div>
+                <button class="btn b-action b-nav" onclick="changeHole(1)">次 ▶</button>
+            </div>
+            <div id="single-hole-inputs"></div>
+        </div>
+
+        <!-- 📋 一括スコア入力画面 -->
+        <div id="score-all-view" style="display:none;">
+            <p style="font-size:0.75rem; color:#666; margin-bottom:5px;">
+                ※▲▼ボタンでサクサク入力。PAR設定も変更できます。<br>
+                ※「H(数字)」をタップすると個別画面にジャンプします。
+            </p>
+            <div id="score-inputs"></div>
+        </div>
+    </div>
+
+    <!-- 💰 精算・握り結果タブ -->
+    <div id="tab-result" class="tab-content">
+        <div class="summary-box">
+            <div class="summary-title">🏆 オリンピック・特殊役 精算</div>
+            <div id="olympic-results"></div>
+        </div>
+        
+        <div class="summary-box" style="background:#eef6fb; border-color:#bbdefb;">
+            <div class="summary-title" style="color:#0277bd; border-color:#0277bd;">🤝 個人間握り (ホールバイホール)</div>
+            <div id="match-results"></div>
+        </div>
+        
+        <button class="btn b-clear" onclick="resetAllData()">⚠️ 全データを完全消去する</button>
+    </div>
+</div>
+
+<script>
+    // オフラインでも動作するようにするService Worker登録処理
+    if ('serviceWorker' in navigator) {
+        window.addEventListener('load', function() {
+            // 最低限のPWAインストール要件を満たすダミーワーカー
+            const swCode = `
+                self.addEventListener('install', e => e.waitUntil(self.skipWaiting()));
+                self.addEventListener('activate', e => e.waitUntil(self.clients.claim()));
+                self.addEventListener('fetch', e => {}); 
+            `;
+            const blob = new Blob([swCode], {type: 'application/javascript'});
+            navigator.serviceWorker.register(URL.createObjectURL(blob)).catch(function(err) {});
+        });
+    }
+
+    // --- 状態管理・データ ---
+    let currentMode = 'add'; 
+    let nearpinPool = 0; 
+    let numPlayers = 4; 
+    let currentHole = 1;
+    let scoreViewMode = 'single';
+    let olyViewMode = 'single';
+
+    // PARの初期値
+    let pars = Array(18).fill(4);
+
+    const defaultHoles = () => Array(18).fill(null).map(() => ({ dia:false, gold:false, sil:false, bro:false, iro:false, sao:false, saox:false, suncha:false, np:0 }));
+    const players = [
+        { id: 1, name: "プレイヤー1", oCounts: { dia:0, gold:0, sil:0, bro:0, iro:0, sao:0, saox:0, suncha:0, np:0, npCount:0 }, oHoles: defaultHoles(), hdcps: Array(18).fill(0), gross: Array(18).fill(4) },
+        { id: 2, name: "プレイヤー2", oCounts: { dia:0, gold:0, sil:0, bro:0, iro:0, sao:0, saox:0, suncha:0, np:0, npCount:0 }, oHoles: defaultHoles(), hdcps: Array(18).fill(0), gross: Array(18).fill(4) },
+        { id: 3, name: "プレイヤー3", oCounts: { dia:0, gold:0, sil:0, bro:0, iro:0, sao:0, saox:0, suncha:0, np:0, npCount:0 }, oHoles: defaultHoles(), hdcps: Array(18).fill(0), gross: Array(18).fill(4) },
+        { id: 4, name: "プレイヤー4", oCounts: { dia:0, gold:0, sil:0, bro:0, iro:0, sao:0, saox:0, suncha:0, np:0, npCount:0 }, oHoles: defaultHoles(), hdcps: Array(18).fill(0), gross: Array(18).fill(4) }
+    ];
+
+    // --- データ保存・読込 ---
+    function saveData() {
+        const data = { players, numPlayers, rate: document.getElementById('rate-input').value, nearpinPool, pars };
+        localStorage.setItem('golfAppPro', JSON.stringify(data));
+    }
+
+    function loadData() {
+        const saved = localStorage.getItem('golfAppPro');
+        if (saved) {
+            try {
+                const data = JSON.parse(saved);
+                numPlayers = data.numPlayers || 4;
+                nearpinPool = data.nearpinPool || 0;
+                document.getElementById('rate-input').value = data.rate || 100;
+                
+                // PARデータの読込
+                if (data.pars && data.pars.length === 18) {
+                    pars = data.pars;
+                }
+                
+                if (data.players && Array.isArray(data.players)) {
+                    data.players.forEach((p, i) => {
+                        if (players[i]) {
+                            players[i].name = p.name || players[i].name;
+                            players[i].oCounts = { ...players[i].oCounts, ...p.oCounts };
+                            // 旧データ互換の補完
+                            if (typeof players[i].oCounts.saox === 'undefined') players[i].oCounts.saox = 0;
+                            if (typeof players[i].oCounts.npCount === 'undefined') players[i].oCounts.npCount = 0;
+                            
+                            if (p.hdcps && p.hdcps.length === 18) {
+                                players[i].hdcps = p.hdcps.map(h => typeof h === 'boolean' ? (h ? 1 : 0) : (parseInt(h) || 0));
+                            }
+                            players[i].gross = (p.gross && p.gross.length === 18) ? [...p.gross] : players[i].gross;
+                            if (p.oHoles && p.oHoles.length === 18 && p.oHoles[0] && typeof p.oHoles[0].dia !== 'undefined') {
+                                players[i].oHoles = p.oHoles;
+                                players[i].oHoles.forEach(h => {
+                                    if (typeof h.saox === 'undefined') h.saox = false;
+                                });
+                            }
+                        }
+                    });
+                }
+            } catch (e) {
+                console.error("読込エラー", e);
+            }
+        }
+    }
+
+    // --- スコア名称と色の判定ロジック ---
+    function getScoreInfo(gross, par) {
+        if (gross === 1) return { text: 'H.I.O', color: '#1976d2' };
+        let diff = gross - par;
+        if (diff <= -3) return { text: 'アルバ', color: '#1976d2' };
+        if (diff === -2) return { text: 'イーグル', color: '#1976d2' };
+        if (diff === -1) return { text: 'バーディ', color: '#1976d2' };
+        if (diff === 0) return { text: 'パー', color: '#333' }; 
+        if (diff === 1) return { text: 'ボギー', color: '#d32f2f' };
+        if (diff === 2) return { text: 'ダボ', color: '#d32f2f' };
+        if (diff === 3) return { text: 'トリ', color: '#d32f2f' };
+        return { text: '+' + diff, color: '#d32f2f' };
+    }
+
+    // --- UI/タブ切替 ---
+    function switchTab(tabId) {
+        document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+        document.querySelectorAll('.tab-content').forEach(c => c.classList.remove('active'));
+        document.getElementById(`btn-tab-${tabId}`).classList.add('active');
+        document.getElementById(`tab-${tabId}`).classList.add('active');
+        
+        if(tabId === 'olympic') { olyViewMode === 'single' ? renderOlySingle() : renderOlyAll(); }
+        if(tabId === 'score') { scoreViewMode === 'single' ? renderScoreSingle() : renderScoreTable(); }
+        calcAll();
+    }
+
+    function setMode(mode) { currentMode = mode; }
+    
+    function setPlayerCount(count) {
+        numPlayers = count;
+        refreshAllViews();
+    }
+
+    function setScoreMode(mode) {
+        scoreViewMode = mode;
+        document.getElementById('score-mode-single').checked = (mode === 'single');
+        document.getElementById('score-mode-all').checked = (mode === 'all');
+        
+        document.getElementById('score-single-view').style.display = (mode === 'single') ? 'block' : 'none';
+        document.getElementById('score-all-view').style.display = (mode === 'all') ? 'block' : 'none';
+        if(mode === 'single') renderScoreSingle(); else renderScoreTable();
+    }
+
+    function setOlyMode(mode) {
+        olyViewMode = mode;
+        document.getElementById('oly-single-view').style.display = (mode === 'single') ? 'block' : 'none';
+        document.getElementById('oly-all-view').style.display = (mode === 'all') ? 'block' : 'none';
+        if(mode === 'single') renderOlySingle(); else renderOlyAll();
+    }
+
+    function refreshAllViews() {
+        if(olyViewMode === 'single') renderOlySingle(); else renderOlyAll();
+        if(scoreViewMode === 'single') renderScoreSingle(); else renderScoreTable();
+        calcAll();
+    }
+
+    function updatePlayerName(pId, newName) {
+        players[pId-1].name = newName;
+        saveData();
+        const inputs = document.querySelectorAll(`.pname-${pId}`);
+        inputs.forEach(input => input.value = newName);
+        calcAll();
+    }
+
+    // --- ホール切替 ---
+    function initHoleSelect() {
+        document.querySelectorAll('.hole-select').forEach(select => {
+            select.innerHTML = '';
+            for(let i=1; i<=18; i++) {
+                const opt = document.createElement('option');
+                opt.value = i;
+                opt.textContent = `Hole ${i}`;
+                select.appendChild(opt);
+            }
+        });
+    }
+
+    function changeHole(delta) {
+        currentHole += delta;
+        if (currentHole < 1) currentHole = 18;
+        if (currentHole > 18) currentHole = 1;
+        updateHoleSelects();
+    }
+
+    function jumpHole(val) {
+        let h = parseInt(val);
+        if(!isNaN(h) && h >= 1 && h <= 18) {
+            currentHole = h;
+            updateHoleSelects();
+        }
+    }
+
+    function updateHoleSelects() {
+        document.querySelectorAll('.hole-select').forEach(sel => sel.value = currentHole);
+        
+        const parSel = document.getElementById('par-select-single');
+        if(parSel) parSel.value = pars[currentHole - 1];
+        
+        renderOlySingle();
+        renderScoreSingle();
+    }
+
+    function changeParSingle(val) {
+        pars[currentHole - 1] = parseInt(val);
+        saveData();
+        renderScoreSingle();
+    }
+    
+    function changeParTable(hIdx, val) {
+        pars[hIdx] = parseInt(val);
+        saveData();
+        for (let i = 0; i < numPlayers; i++) {
+            updateGrossDisplay(i, hIdx);
+        }
+    }
+
+    // --- 🏆 オリンピック (⛳ ホール毎 個別) ---
+    function renderOlySingle() {
+        const container = document.getElementById('oly-single-inputs');
+        if(!container) return;
+        container.innerHTML = '';
+        for (let i = 0; i < numPlayers; i++) {
+            const p = players[i];
+            const h = p.oHoles[currentHole - 1];
+            
+            const div = document.createElement('div');
+            div.className = 'player-row';
+            div.innerHTML = `
+                <div><input type="text" class="player-name-input pname-${p.id}" value="${p.name}" onchange="updatePlayerName(${p.id}, this.value)"></div>
+                <div class="grid-5">
+                    <button class="btn b-dia btn-oly ${h.dia ? 'active':''}" onclick="toggleOlyHole(${p.id}, 'dia')">ダイヤ<br><small>5</small></button>
+                    <button class="btn b-gold btn-oly ${h.gold ? 'active':''}" onclick="toggleOlyHole(${p.id}, 'gold')">金<br><small>4</small></button>
+                    <button class="btn b-sil btn-oly ${h.sil ? 'active':''}" onclick="toggleOlyHole(${p.id}, 'sil')">銀<br><small>3</small></button>
+                    <button class="btn b-bro btn-oly ${h.bro ? 'active':''}" onclick="toggleOlyHole(${p.id}, 'bro')">銅<br><small>2</small></button>
+                    <button class="btn b-iro btn-oly ${h.iro ? 'active':''}" onclick="toggleOlyHole(${p.id}, 'iro')">鉄<br><small>1</small></button>
+                </div>
+                <div class="grid-4">
+                    <button class="btn b-spec btn-oly ${h.sao ? 'active':''}" onclick="toggleOlyHole(${p.id}, 'sao')">竿<br><small>+3</small></button>
+                    <button class="btn b-saox btn-oly ${h.saox ? 'active':''}" onclick="toggleOlyHole(${p.id}, 'saox')">竿×<br><small>-3</small></button>
+                    <button class="btn b-spec btn-oly ${h.suncha ? 'active':''}" onclick="toggleOlyHole(${p.id}, 'suncha')">砂<br><small>+3</small></button>
+                    <button class="btn b-spec btn-oly ${h.np > 0 ? 'active':''}" onclick="toggleOlyHoleNP(${p.id})">ニアピン${h.np>0 ? `<br><span style="color:#d32f2f; font-weight:900; font-size:0.7rem;">✅獲得(${h.np}点)</span>`:''}</button>
+                </div>
+            `;
+            container.appendChild(div);
+        }
+    }
+
+    function toggleOlyHole(pId, key) {
+        const isExclusive = ['dia', 'gold', 'sil', 'bro', 'iro'].includes(key);
+        const currentState = players[pId-1].oHoles[currentHole-1][key];
+        const newState = !currentState;
+        
+        players[pId-1].oHoles[currentHole-1][key] = newState;
+
+        if (newState && isExclusive) {
+            for (let i = 0; i < numPlayers; i++) {
+                if (i !== pId - 1) {
+                    players[i].oHoles[currentHole-1][key] = false;
+                }
+            }
+        }
+        
+        // 竿と竿×の排他制御
+        if (newState && key === 'sao') {
+            players[pId-1].oHoles[currentHole-1]['saox'] = false;
+        } else if (newState && key === 'saox') {
+            players[pId-1].oHoles[currentHole-1]['sao'] = false;
+        }
+        
+        calcAll();
+        renderOlySingle();
+    }
+
+    function toggleOlyHoleNP(pId) {
+        const p = players[pId-1];
+        const holeData = p.oHoles[currentHole-1];
+        
+        if (holeData.np === 0) {
+            let existingNpOwner = -1;
+            let transferPoints = 0;
+            for (let i = 0; i < numPlayers; i++) {
+                if (i !== pId - 1 && players[i].oHoles[currentHole-1].np > 0) {
+                    existingNpOwner = i;
+                    transferPoints = players[i].oHoles[currentHole-1].np;
+                    players[i].oHoles[currentHole-1].np = 0; 
+                }
+            }
+            
+            if (existingNpOwner !== -1) {
+                holeData.np = transferPoints;
+            } else {
+                const gain = 3 + nearpinPool;
+                const currentTotalNP = p.oCounts.np + p.oHoles.reduce((sum, h) => sum + (h.np || 0), 0);
+                if (currentTotalNP + gain <= 12) {
+                    holeData.np = gain;
+                    nearpinPool = 0;
+                } else {
+                    alert("個人のニアピン累計が上限（12点）を超えるため加算できません。");
+                    return;
+                }
+            }
+        } else {
+            let returnPool = holeData.np - 3;
+            if(returnPool < 0) returnPool = 0;
+            nearpinPool += returnPool;
+            holeData.np = 0;
+        }
+        document.getElementById('nearpin-pool').textContent = 3 + nearpinPool;
+        calcAll();
+        renderOlySingle();
+    }
+
+    // --- 🏆 オリンピック (📋 18H累計 一括) ---
+    function renderOlyAll() {
+        const container = document.getElementById('oly-all-inputs');
+        if(!container) return;
+        container.innerHTML = '';
+        for (let i = 0; i < numPlayers; i++) {
+            const p = players[i];
+            const div = document.createElement('div');
+            div.className = 'player-row';
+            div.innerHTML = `
+                <div><input type="text" class="player-name-input pname-${p.id}" value="${p.name}" onchange="updatePlayerName(${p.id}, this.value)"></div>
+                <div class="grid-5">
+                    <button class="btn b-dia" onclick="addO(${p.id}, 'dia')">ダイヤ<br><span id="p${p.id}-dia">0回<br><small>0点</small></span></button>
+                    <button class="btn b-gold" onclick="addO(${p.id}, 'gold')">金<br><span id="p${p.id}-gold">0回<br><small>0点</small></span></button>
+                    <button class="btn b-sil" onclick="addO(${p.id}, 'sil')">銀<br><span id="p${p.id}-sil">0回<br><small>0点</small></span></button>
+                    <button class="btn b-bro" onclick="addO(${p.id}, 'bro')">銅<br><span id="p${p.id}-bro">0回<br><small>0点</small></span></button>
+                    <button class="btn b-iro" onclick="addO(${p.id}, 'iro')">鉄<br><span id="p${p.id}-iro">0回<br><small>0点</small></span></button>
+                </div>
+                <div class="grid-4">
+                    <button class="btn b-spec" onclick="addO(${p.id}, 'sao')">竿<br><span id="p${p.id}-sao">0回<br><small>0点</small></span></button>
+                    <button class="btn b-saox" onclick="addO(${p.id}, 'saox')">竿×<br><span id="p${p.id}-saox">0回<br><small>0点</small></span></button>
+                    <button class="btn b-spec" onclick="addO(${p.id}, 'suncha')">砂<br><span id="p${p.id}-suncha">0回<br><small>0点</small></span></button>
+                    <button class="btn b-spec" onclick="addNP(${p.id})">ニアピン<br><span id="p${p.id}-np">0回<br><small>0点</small></span></button>
+                </div>
+            `;
+            container.appendChild(div);
+        }
+        updateOlympicCountsDisplays();
+    }
+
+    function addO(pId, key) {
+        if (currentMode === 'add') { 
+            players[pId-1].oCounts[key]++; 
+        } else { 
+            if (players[pId-1].oCounts[key] > 0) { 
+                players[pId-1].oCounts[key]--; 
+            } else {
+                alert("個別画面の入力分は減らせません。個別画面からOFFにしてください。");
+            }
+        }
+        calcAll();
+        updateOlympicCountsDisplays();
+    }
+
+    function addNP(pId) {
+        const p = players[pId-1];
+        const currentTotalNP = p.oCounts.np + p.oHoles.reduce((sum, h) => sum + (h.np || 0), 0);
+        
+        if (currentMode === 'add') {
+            const gain = 3 + nearpinPool;
+            if (currentTotalNP + gain <= 12) { 
+                p.oCounts.np += gain;
+                p.oCounts.npCount = (p.oCounts.npCount || 0) + 1; 
+                nearpinPool = 0; 
+            } else { 
+                alert("ニアピン累計が上限（12点）を超えます。"); 
+            }
+        } else {
+            if (p.oCounts.np >= 3) { 
+                p.oCounts.np -= 3;
+                if(p.oCounts.npCount > 0) p.oCounts.npCount--;
+            } else if (p.oCounts.np > 0) {
+                p.oCounts.np = 0;
+                if(p.oCounts.npCount > 0) p.oCounts.npCount--;
+            } else {
+                alert("個別画面の入力分は減らせません。");
+            }
+        }
+        document.getElementById('nearpin-pool').textContent = 3 + nearpinPool;
+        calcAll();
+        updateOlympicCountsDisplays();
+    }
+
+    function updateOlympicCountsDisplays() {
+        for (let i = 0; i < numPlayers; i++) {
+            const p = players[i];
+            
+            const cDia = p.oCounts.dia + p.oHoles.filter(h=>h.dia).length;
+            const cGold = p.oCounts.gold + p.oHoles.filter(h=>h.gold).length;
+            const cSil = p.oCounts.sil + p.oHoles.filter(h=>h.sil).length;
+            const cBro = p.oCounts.bro + p.oHoles.filter(h=>h.bro).length;
+            const cIro = p.oCounts.iro + p.oHoles.filter(h=>h.iro).length;
+            const cSao = p.oCounts.sao + p.oHoles.filter(h=>h.sao).length;
+            const cSaox = p.oCounts.saox + p.oHoles.filter(h=>h.saox).length;
+            const cSuncha = p.oCounts.suncha + p.oHoles.filter(h=>h.suncha).length;
+            const npScore = p.oCounts.np + p.oHoles.reduce((sum, h)=>sum+(h.np||0), 0);
+            const npCount = (p.oCounts.npCount || 0) + p.oHoles.filter(h=>(h.np||0)>0).length;
+            
+            const setHtml = (id, count, pts) => {
+                const el = document.getElementById(id);
+                if(el) el.innerHTML = `${count}回<br><small>${pts}点</small>`;
+            };
+            
+            setHtml(`p${p.id}-dia`, cDia, cDia * 5);
+            setHtml(`p${p.id}-gold`, cGold, cGold * 4);
+            setHtml(`p${p.id}-sil`, cSil, cSil * 3);
+            setHtml(`p${p.id}-bro`, cBro, cBro * 2);
+            setHtml(`p${p.id}-iro`, cIro, cIro * 1);
+            setHtml(`p${p.id}-sao`, cSao, cSao * 3);
+            setHtml(`p${p.id}-saox`, cSaox, cSaox * -3);
+            setHtml(`p${p.id}-suncha`, cSuncha, cSuncha * 3);
+            
+            const elNp = document.getElementById(`p${p.id}-np`);
+            if (elNp) elNp.innerHTML = `${npCount}回<br><small>${npScore}点</small>`;
+        }
+    }
+
+    function carryOverNearpin() {
+        if (nearpinPool < 9) { nearpinPool += 3; } 
+        else { alert("ニアピンは12点が上限です。これ以上繰り越せません。"); }
+        document.getElementById('nearpin-pool').textContent = 3 + nearpinPool;
+        saveData();
+    }
+    
+    function resetNearpinPool() { nearpinPool = 0; document.getElementById('nearpin-pool').textContent = 3 + nearpinPool; saveData(); }
+
+
+    // --- ⛳ スコア入力・ハンデ入力 (個別画面用) ---
+    function renderScoreSingle() {
+        const container = document.getElementById('single-hole-inputs');
+        if(!container) return;
+        
+        const parSel = document.getElementById('par-select-single');
+        if(parSel) parSel.value = pars[currentHole - 1];
+
+        container.innerHTML = '';
+        for (let i = 0; i < numPlayers; i++) {
+            const p = players[i];
+            const grossVal = p.gross[currentHole-1] !== undefined ? p.gross[currentHole-1] : 4;
+            const hdcpVal = p.hdcps[currentHole-1] || 0;
+            
+            const info = getScoreInfo(grossVal, pars[currentHole-1]);
+            
+            const div = document.createElement('div');
+            div.className = 'player-row';
+            div.style.display = 'flex'; div.style.justifyContent = 'space-between'; div.style.alignItems = 'flex-start';
+            div.innerHTML = `
+                <div style="width:28%; padding-top:15px;">
+                    <input type="text" class="player-name-input pname-${p.id}" value="${p.name}" onchange="updatePlayerName(${p.id}, this.value)" style="width:100%; font-size:0.95rem;">
+                </div>
+                
+                <div style="display:flex; flex-direction:column; align-items:center; width:33%;">
+                    <div style="font-size:0.75rem; color:#666; margin-bottom:4px; font-weight:bold;">打数</div>
+                    <div class="stepper">
+                        <button onclick="changeScore(${i}, -1)">-</button>
+                        <div style="display:flex; flex-direction:column; align-items:center; justify-content:center; width:46px;">
+                            <span style="font-size:1.25rem; color:${info.color}; font-weight:bold; line-height:1.2;">${grossVal}</span>
+                            <span style="font-size:0.6rem; color:${info.color}; font-weight:bold;">${info.text}</span>
+                        </div>
+                        <button onclick="changeScore(${i}, 1)">+</button>
+                    </div>
+                </div>
+                
+                <div style="display:flex; flex-direction:column; align-items:center; width:33%;">
+                    <div style="font-size:0.75rem; color:#125B39; margin-bottom:4px; font-weight:bold;">ハンデ(打)</div>
+                    <div class="stepper hdcp-stepper">
+                        <button onclick="changeHdcp(${i}, -1)">-</button>
+                        <span style="width:40px;">${hdcpVal}</span>
+                        <button onclick="changeHdcp(${i}, 1)">+</button>
+                    </div>
+                    <button class="hdcp-del-btn" style="margin-top:6px; width:100%; padding:5px 0; box-shadow:0 1px 2px rgba(0,0,0,0.1);" onclick="resetHdcpSingle(${i})">🗑️ 削除 (0)</button>
+                </div>
+            `;
+            container.appendChild(div);
+        }
+    }
+
+    function changeScore(pIdx, delta) {
+        let current = players[pIdx].gross[currentHole-1] || 0;
+        current += delta;
+        if (current < 1) current = 1;
+        if (current > 30) current = 30;
+        players[pIdx].gross[currentHole-1] = current;
+        calcAll();
+        if(scoreViewMode === 'single') renderScoreSingle();
+    }
+
+    function changeHdcp(pIdx, delta) {
+        let current = players[pIdx].hdcps[currentHole-1] || 0;
+        current += delta;
+        if (current < 0) current = 0; 
+        if (current > 20) current = 20;
+        players[pIdx].hdcps[currentHole-1] = current;
+        calcAll();
+        if(scoreViewMode === 'single') renderScoreSingle();
+    }
+
+    function resetHdcpSingle(pIdx) {
+        players[pIdx].hdcps[currentHole-1] = 0;
+        calcAll();
+        if(scoreViewMode === 'single') renderScoreSingle();
+    }
+
+
+    // --- ⛳ スコア入力・ハンデ入力 (一括画面用：DOM差分更新) ---
+    function renderScoreTable() {
+        const container = document.getElementById('score-inputs');
+        if(!container) return;
+        container.innerHTML = '';
+        for (let i = 0; i < numPlayers; i++) {
+            const p = players[i];
+            const div = document.createElement('div');
+            div.className = 'player-row';
+            
+            let html = `<div><input type="text" class="player-name-input pname-${p.id}" value="${p.name}" onchange="updatePlayerName(${p.id}, this.value)"></div>
+                        <div class="score-table-wrapper"><table class="score-table">
+                        <tr><th style="font-size:0.7rem; line-height:1.2; vertical-align:middle;">H<br><span style="font-size:0.6rem; font-weight:normal;">(Tap)</span></th>`;
+            
+            // ヘッダー行 (タップでジャンプ)
+            for(let h=1; h<=18; h++) {
+                html += `<th onclick="jumpHole(${h}); switchTab('score'); setScoreMode('single');" style="cursor:pointer; color:#125B39; text-decoration:underline; vertical-align:middle;">${h}</th>`;
+            }
+            
+            // ★ PAR設定行 (プレイヤー1の表にだけ表示)
+            if (i === 0) {
+                html += `</tr><tr><td style="font-size:0.7rem; font-weight:bold; vertical-align:middle; color:#125B39;">PAR</td>`;
+                for(let h=1; h<=18; h++) {
+                    html += `<td style="vertical-align:middle;">
+                                <select onchange="changeParTable(${h-1}, this.value)" style="padding:1px; font-size:0.8rem; font-weight:bold; color:#125B39; border:1px solid #c8e6c9; border-radius:3px; outline:none;">
+                                    <option value="3" ${pars[h-1]===3?'selected':''}>3</option>
+                                    <option value="4" ${pars[h-1]===4?'selected':''}>4</option>
+                                    <option value="5" ${pars[h-1]===5?'selected':''}>5</option>
+                                    <option value="6" ${pars[h-1]===6?'selected':''}>6</option>
+                                </select>
+                             </td>`;
+                }
+            }
+            
+            // 打数行 (上下ボタン仕様 + スコア名)
+            html += `</tr><tr><td style="font-size:0.8rem; font-weight:bold; vertical-align:middle;">打</td>`;
+            for(let h=1; h<=18; h++) {
+                let info = getScoreInfo(p.gross[h-1], pars[h-1]);
+                html += `<td style="vertical-align:middle;">
+                            <div class="tbl-stepper">
+                                <button onclick="changeScoreDirect(${i}, ${h-1}, 1)">▲</button>
+                                <div class="score-info-box">
+                                    <span id="gross-num-${i}-${h-1}" style="color:${info.color}; font-size:1.15rem;">${p.gross[h-1]}</span>
+                                    <span id="score-name-${i}-${h-1}" style="color:${info.color}; font-size:0.65rem;">${info.text}</span>
+                                </div>
+                                <button onclick="changeScoreDirect(${i}, ${h-1}, -1)">▼</button>
+                            </div>
+                         </td>`;
+            }
+            
+            // HDCP行 (上下ボタン仕様 + 左端に一括削除)
+            html += `</tr><tr><td style="font-size:0.75rem; font-weight:bold; color:#125B39; vertical-align:middle;">HD<br>
+                        <button class="hdcp-del-btn" style="margin-top:6px; padding:3px; font-size:0.65rem;" onclick="resetHdcpAllHoles(${i})">一括<br>削除</button>
+                     </td>`;
+                     
+            for(let h=1; h<=18; h++) {
+                let hdcpVal = p.hdcps[h-1] || 0;
+                let bg = hdcpVal > 0 ? '#e8f5e9' : 'transparent';
+                html += `<td id="hdcp-td-${i}-${h-1}" style="background:${bg}; transition:0.2s; vertical-align:middle;">
+                            <div class="tbl-stepper hdcp-stepper">
+                                <button onclick="changeHdcpDirect(${i}, ${h-1}, 1)">▲</button>
+                                <span id="hdcp-val-${i}-${h-1}">${hdcpVal}</span>
+                                <button onclick="changeHdcpDirect(${i}, ${h-1}, -1)">▼</button>
+                            </div>
+                         </td>`;
+            }
+            html += `</tr></table></div>`;
+            div.innerHTML = html;
+            container.appendChild(div);
+        }
+    }
+
+    // 差分更新用関数 (打数とスコア名称の表示更新)
+    function updateGrossDisplay(pIdx, hIdx) {
+        let gross = players[pIdx].gross[hIdx];
+        let par = pars[hIdx];
+        let info = getScoreInfo(gross, par);
+        
+        let numEl = document.getElementById(`gross-num-${pIdx}-${hIdx}`);
+        let txtEl = document.getElementById(`score-name-${pIdx}-${hIdx}`);
+        
+        if (numEl) {
+            numEl.textContent = gross;
+            numEl.style.color = info.color;
+        }
+        if (txtEl) {
+            txtEl.textContent = info.text;
+            txtEl.style.color = info.color;
+        }
+    }
+
+    // テーブル内の上下ボタンによる「打数」更新
+    function changeScoreDirect(pIdx, hIdx, delta) {
+        let current = players[pIdx].gross[hIdx] || 0;
+        current += delta;
+        if (current < 1) current = 1;
+        if (current > 30) current = 30;
+        players[pIdx].gross[hIdx] = current;
+        
+        updateGrossDisplay(pIdx, hIdx);
+        calcAll();
+    }
+
+    // テーブル内の上下ボタンによる「ハンデ」更新
+    function changeHdcpDirect(pIdx, hIdx, delta) {
+        let current = players[pIdx].hdcps[hIdx] || 0;
+        current += delta;
+        if (current < 0) current = 0;
+        if (current > 20) current = 20;
+        players[pIdx].hdcps[hIdx] = current;
+        
+        document.getElementById(`hdcp-val-${pIdx}-${hIdx}`).textContent = current;
+        let tdEl = document.getElementById(`hdcp-td-${pIdx}-${hIdx}`);
+        if(tdEl) {
+            tdEl.style.background = current > 0 ? '#e8f5e9' : 'transparent';
+        }
+        calcAll();
+    }
+
+    function resetHdcpAllHoles(pIdx) {
+        if(confirm(`${players[pIdx].name} の18ホール分のハンデを全て削除(0に戻す)しますか？`)) {
+            players[pIdx].hdcps.fill(0);
+            
+            for(let h=0; h<18; h++) {
+                let valEl = document.getElementById(`hdcp-val-${pIdx}-${h}`);
+                if(valEl) valEl.textContent = "0";
+                
+                let tdEl = document.getElementById(`hdcp-td-${pIdx}-${h}`);
+                if(tdEl) tdEl.style.background = 'transparent';
+            }
+            calcAll();
+        }
+    }
+
+    // --- 全体計算・結果表示 ---
+    function calcAll() {
+        try {
+            const baseScores = Array(numPlayers).fill(0);
+            let totalBase = 0;
+            const rate = parseInt(document.getElementById('rate-input').value) || 0;
+            
+            for (let idx = 0; idx < numPlayers; idx++) {
+                const p = players[idx];
+                let pts = 0;
+                
+                const tDia = p.oCounts.dia + p.oHoles.filter(h=>h&&h.dia).length;
+                const tGold = p.oCounts.gold + p.oHoles.filter(h=>h&&h.gold).length;
+                const tSil = p.oCounts.sil + p.oHoles.filter(h=>h&&h.sil).length;
+                const tBro = p.oCounts.bro + p.oHoles.filter(h=>h&&h.bro).length;
+                const tIro = p.oCounts.iro + p.oHoles.filter(h=>h&&h.iro).length;
+                const tSao = p.oCounts.sao + p.oHoles.filter(h=>h&&h.sao).length;
+                const tSaox = p.oCounts.saox + p.oHoles.filter(h=>h&&h.saox).length; // 竿×
+                const tSuncha = p.oCounts.suncha + p.oHoles.filter(h=>h&&h.suncha).length;
+                const tNpPts = p.oCounts.np + p.oHoles.reduce((sum, h)=>sum+(h&&h.np||0), 0);
+                
+                pts += tDia * 5 + tGold * 4 + tSil * 3 + tBro * 2 + tIro * 1;
+                
+                if (tDia >= 4) pts += 20; if (tGold >= 4) pts += 16; if (tSil >= 4) pts += 12; if (tBro >= 4) pts += 8; if (tIro >= 4) pts += 4;
+                
+                // 竿(+3), 砂(+3), 竿×(-3)
+                pts += tSao * 3 + tSuncha * 3 + tNpPts - (tSaox * 3);
+                
+                // 竿×の4カードペナルティ(-12)
+                if (tSaox >= 4) pts -= 12;
+
+                const hasIro = tIro > 0; const hasBro = tBro > 0; const hasSil = tSil > 0; const hasGold = tGold > 0; const hasDia = tDia > 0;
+                
+                if (hasIro && hasBro && hasSil && hasGold) { pts += 15; } 
+                else if (hasDia) {
+                    let subCount = (hasIro?1:0) + (hasBro?1:0) + (hasSil?1:0) + (hasGold?1:0);
+                    if (subCount === 3) pts += 10;
+                }
+
+                // スコアに基づく役 (バーディ・イーグル・H.I.O) のポイント加算
+                let tBirdie = 0, tEagle = 0, tHio = 0;
+                for (let h = 0; h < 18; h++) {
+                    const g = p.gross[h];
+                    const par = pars[h];
+                    if (g === 1) { 
+                        tHio++; 
+                    } else if (g - par === -2) { 
+                        tEagle++; 
+                    } else if (g - par === -1) { 
+                        tBirdie++; 
+                    }
+                }
+                pts += tBirdie * 3 + tEagle * 15 + tHio * 30;
+
+                baseScores[idx] = pts;
+                totalBase += pts;
+            }
+
+            const oResults = document.getElementById('olympic-results');
+            if(oResults) {
+                oResults.innerHTML = '';
+                for (let idx = 0; idx < numPlayers; idx++) {
+                    const p = players[idx];
+                    const netOlympic = (baseScores[idx] * numPlayers) - totalBase;
+                    const netMoney = netOlympic * rate;
+                    const sign = netOlympic > 0 ? '+' : ''; 
+                    const mClass = netMoney >= 0 ? 'money-plus' : 'money-minus';
+                    
+                    const tDia = p.oCounts.dia + p.oHoles.filter(h=>h&&h.dia).length;
+                    const tGold = p.oCounts.gold + p.oHoles.filter(h=>h&&h.gold).length;
+                    const tSil = p.oCounts.sil + p.oHoles.filter(h=>h&&h.sil).length;
+                    const tBro = p.oCounts.bro + p.oHoles.filter(h=>h&&h.bro).length;
+                    const tIro = p.oCounts.iro + p.oHoles.filter(h=>h&&h.iro).length;
+                    const tSao = p.oCounts.sao + p.oHoles.filter(h=>h&&h.sao).length;
+                    const tSaox = p.oCounts.saox + p.oHoles.filter(h=>h&&h.saox).length; 
+                    const tSuncha = p.oCounts.suncha + p.oHoles.filter(h=>h&&h.suncha).length;
+                    const tNpCount = (p.oCounts.npCount || 0) + p.oHoles.filter(h=>(h&&h.np||0)>0).length;
+
+                    // 表示用スコア役カウント
+                    let tBirdie = 0, tEagle = 0, tHio = 0;
+                    for (let h = 0; h < 18; h++) {
+                        const g = p.gross[h];
+                        const par = pars[h];
+                        if (g === 1) { 
+                            tHio++; 
+                        } else if (g - par === -2) { 
+                            tEagle++; 
+                        } else if (g - par === -1) { 
+                            tBirdie++; 
+                        }
+                    }
+
+                    // アイコンバッジの生成
+                    let iconsHtml = `<div style="font-size:0.85rem; color:#555; margin-top:6px; display:flex; flex-wrap:wrap; gap:6px;">`;
+                    
+                    // スコア役の表示
+                    if(tBirdie > 0) iconsHtml += `<span style="background:#e3f2fd; padding:2px 6px; border-radius:6px; border:1px solid #90caf9;">🐦バーディ${tBirdie}</span>`;
+                    if(tEagle > 0) iconsHtml += `<span style="background:#bbdefb; padding:2px 6px; border-radius:6px; border:1px solid #64b5f6;">🦅イーグル${tEagle}</span>`;
+                    if(tHio > 0) iconsHtml += `<span style="background:#ffecb3; padding:2px 6px; border-radius:6px; border:1px solid #ffd54f;">⛳H.I.O${tHio}</span>`;
+
+                    // オリンピック役・特殊役の表示
+                    if(tDia > 0) iconsHtml += `<span style="background:#e0f7fa; padding:2px 6px; border-radius:6px; border:1px solid #b2ebf2;">💎${tDia}</span>`;
+                    if(tGold > 0) iconsHtml += `<span style="background:#fff9c4; padding:2px 6px; border-radius:6px; border:1px solid #fff59d;">🥇${tGold}</span>`;
+                    if(tSil > 0) iconsHtml += `<span style="background:#f5f5f5; padding:2px 6px; border-radius:6px; border:1px solid #e0e0e0;">🥈${tSil}</span>`;
+                    if(tBro > 0) iconsHtml += `<span style="background:#ffe0b2; padding:2px 6px; border-radius:6px; border:1px solid #ffcc80;">🥉${tBro}</span>`;
+                    if(tIro > 0) iconsHtml += `<span style="background:#cfd8dc; padding:2px 6px; border-radius:6px; border:1px solid #b0bec5;">🔩${tIro}</span>`;
+                    if(tSao > 0) iconsHtml += `<span style="background:#d1c4e9; padding:2px 6px; border-radius:6px; border:1px solid #b39ddb;">⛳${tSao}</span>`;
+                    if(tSaox > 0) iconsHtml += `<span style="background:#ffcdd2; padding:2px 6px; border-radius:6px; border:1px solid #ef9a9a;">❌${tSaox}</span>`;
+                    if(tSuncha > 0) iconsHtml += `<span style="background:#d1c4e9; padding:2px 6px; border-radius:6px; border:1px solid #b39ddb;">🏖️${tSuncha}</span>`;
+                    if(tNpCount > 0) iconsHtml += `<span style="background:#e8f5e9; padding:2px 6px; border-radius:6px; border:1px solid #a5d6a7;">🎯${tNpCount}</span>`;
+
+                    // フォーカードの表示
+                    if (tDia >= 4) iconsHtml += `<span style="background:#e0f7fa; padding:2px 6px; border-radius:6px; border:1px solid #b2ebf2;">🃏フォーカード(💎+20)</span>`;
+                    if (tGold >= 4) iconsHtml += `<span style="background:#fff9c4; padding:2px 6px; border-radius:6px; border:1px solid #fff59d;">🃏フォーカード(🥇+16)</span>`;
+                    if (tSil >= 4) iconsHtml += `<span style="background:#f5f5f5; padding:2px 6px; border-radius:6px; border:1px solid #e0e0e0;">🃏フォーカード(🥈+12)</span>`;
+                    if (tBro >= 4) iconsHtml += `<span style="background:#ffe0b2; padding:2px 6px; border-radius:6px; border:1px solid #ffcc80;">🃏フォーカード(🥉+8)</span>`;
+                    if (tIro >= 4) iconsHtml += `<span style="background:#cfd8dc; padding:2px 6px; border-radius:6px; border:1px solid #b0bec5;">🃏フォーカード(🔩+4)</span>`;
+                    if (tSaox >= 4) iconsHtml += `<span style="background:#ffcdd2; padding:2px 6px; border-radius:6px; border:1px solid #ef9a9a;">🃏フォーカード(❌-12)</span>`;
+
+                    iconsHtml += `</div>`;
+                    
+                    oResults.innerHTML += `
+                        <div class="match-card" style="flex-direction:column; align-items:flex-start; gap:4px;">
+                            <div style="display:flex; justify-content:space-between; width:100%; align-items:center;">
+                                <span>${p.name} <small>(素点:${baseScores[idx]})</small></span>
+                                <strong style="font-size:1.1rem;">${sign}${netOlympic} 点 / <span class="${mClass}">${netMoney >= 0 ? '+' : ''}${netMoney.toLocaleString()} 円</span></strong>
+                            </div>
+                            ${iconsHtml}
+                        </div>`;
+                }
+            }
+
+            // マッチプレー計算
+            const matchMatrix = {};
+            for(let i=1; i<=numPlayers; i++) for(let j=i+1; j<=numPlayers; j++) matchMatrix[`${i}-${j}`] = 0;
+
+            for(let h=0; h<18; h++) {
+                const nets = [];
+                for (let idx = 0; idx < numPlayers; idx++) {
+                    const g = players[idx].gross[h] || 0;
+                    const hd = players[idx].hdcps[h] || 0;
+                    nets.push(g - hd);
+                }
+                for(let i=0; i<numPlayers; i++) {
+                    for(let j=i+1; j<numPlayers; j++) {
+                        if (nets[i] < nets[j]) matchMatrix[`${i+1}-${j+1}`]++;
+                        else if (nets[i] > nets[j]) matchMatrix[`${i+1}-${j+1}`]--;
+                    }
+                }
+            }
+
+            const matchResDiv = document.getElementById('match-results');
+            if(matchResDiv) {
+                matchResDiv.innerHTML = '';
+                for(let key in matchMatrix) {
+                    const [p1Id, p2Id] = key.split('-');
+                    const val = matchMatrix[key];
+                    let resText = (val > 0) ? `<span style="color:#d32f2f;">🏆 ${players[p1Id-1].name} の ${val} UP</span>` : 
+                                (val < 0) ? `<span style="color:#1976d2;">🏆 ${players[p2Id-1].name} の ${Math.abs(val)} UP</span>` : `<span style="color:#757575;">🤝 ドロー</span>`;
+                    matchResDiv.innerHTML += `<div class="match-card"><span>${players[p1Id-1].name} <small>vs</small> ${players[p2Id-1].name}</span><strong>${resText}</strong></div>`;
+                }
+            }
+            saveData();
+        } catch (e) {
+            console.error("計算エラー", e);
+        }
+    }
+
+    function resetAllData() {
+        if(confirm("全ての入力データをリセットしますか？\n(名前、スコア、獲得役すべてが消去されます)")) {
+            players.forEach((p, index) => {
+                p.name = `プレイヤー${index + 1}`;
+                for(let k in p.oCounts) p.oCounts[k] = 0;
+                p.oHoles = defaultHoles();
+                p.hdcps.fill(0);
+                p.gross.fill(4);
+            });
+            nearpinPool = 0; currentHole = 1;
+            pars.fill(4);
+            document.getElementById('nearpin-pool').textContent = 3;
+            document.getElementById('rate-input').value = 100;
+            localStorage.removeItem('golfAppPro');
+            
+            updateHoleSelects();
+            refreshAllViews();
+            alert("リセットが完了しました。");
+        }
+    }
+
+    // --- 初期ロード ---
+    window.onload = function() {
+        loadData();
+        initHoleSelect();
+        updateHoleSelects();
+        
+        const countRadio = document.querySelector(`input[name="player-count"][value="${numPlayers}"]`);
+        if(countRadio) countRadio.checked = true;
+        
+        const npPoolEl = document.getElementById('nearpin-pool');
+        if(npPoolEl) npPoolEl.textContent = 3 + nearpinPool;
+        
+        refreshAllViews();
+    };
+</script>
+</body>
+</html>
